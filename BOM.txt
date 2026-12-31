@@ -1,8 +1,11 @@
 StepperOnline Nema 23 23HS32-4004S - $26
 ESP32 38 pin development board - $15-$20
 3.2 Inches TFT LCD Touch Screen - $20
+EC11 or KY-040 encoder - $5-$10
 DM556 driver, generic - $15-$20
 48v 5amp power supply - $22
 10-55V to 5V buck converter - $15
 8x10x6 steel enclosure - $35
 custom PCB from JLCPCB - $5 shipped
+
+If you shop around you can find cheaper prices on everything through Ebay, AliExpress or used. I had everything already except the steel enclosure, buck converter, and the custom PCB. 

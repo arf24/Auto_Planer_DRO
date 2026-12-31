@@ -1,0 +1,133 @@
+================================================================================
+DEWALT DW735 PLANER AUTOMATED DRO & STEPPER CONTROLLER — COMPLETE WIRING DIAGRAM
+================================================================================
+Hardware Summary:
+- Microcontroller: 38-Pin ESP32 Dev Module
+- Display:         3.2" ILI9341 SPI TFT Touchscreen (320x240) w/ XPT2046 Touch
+- Motor & Driver:  NEMA 23 (325 oz-in, 4.0A RMS) + DM556 Driver @ 48V DC
+- Controls:        Bare EC11 Rotary Encoder, 2x NC Limit Switches, Multi-Pole E-Stop
+================================================================================
+
+1. SYSTEM BLOCK & POWER ARCHITECTURE
+--------------------------------------------------------------------------------
+[120V AC Mains] ---> [E-Stop Pole 1 (NC)] ---> [48V DC PSU] & [5V USB/Buck PSU]
+
+                                                    |                 |
+                          +-------------------------+                 +---> ESP32 (5V/USB)
+                          |
+                          v
+                 [E-Stop Pole 2 (NC)] ---> [DM556 VDC (+)]  (48V PSU -V ---> DM556 GND)
+                                                |
+                                                v
+                                     [NEMA 23 Stepper Motor]
+                                     (A+, A-, B+, B- — NEVER break w/ E-Stop!)
+
+
+2. 3.2" ILI9341 TFT DISPLAY & TOUCHSCREEN -> 38-PIN ESP32
+--------------------------------------------------------------------------------
+TFT Display Pin      ESP32 Pin         Notes
+---------------      ---------         -----------------------------------------
+VCC                  3V3               Powers ILI9341 controller
+LED                  3V3               Powers screen backlight
+GND                  GND               Common logic ground
+CS                   GPIO 15 (D15)     Display Chip Select
+RESET                GPIO 4  (D4)      Display Reset
+DC / RS              GPIO 2  (D2)      Data / Command
+SDI (MOSI)           GPIO 23 (D23)     Shared VSPI MOSI
+SCK                  GPIO 18 (D18)     Shared VSPI Clock
+SDO (MISO)           GPIO 19 (D19)     Shared VSPI MISO
+
+Touch Header Pin     ESP32 Pin         Notes
+----------------     ---------         -----------------------------------------
+T_CLK                GPIO 18 (D18)     Tie together with Display SCK
+T_CS                 GPIO 21 (D21)     Dedicated Touch Chip Select
+T_DIN                GPIO 23 (D23)     Tie together with Display SDI (MOSI)
+T_DO                 GPIO 19 (D19)     Tie together with Display SDO (MISO)
+T_IRQ                (Not Connected)   Unused
+
+
+3. DM556 STEPPER DRIVER & NEMA 23 MOTOR -> ESP32 & 48V PSU
+--------------------------------------------------------------------------------
+* Recommended: Route STEP (GPIO 25) and DIR (GPIO 26) through a 3.3V-to-5V
+  logic level shifter (LV=3V3, HV=ESP32 VIN 5V, GND=GND) for rock-solid 5V pulses.
+
+DM556 Terminal       Connect To                  Notes
+--------------       ----------                  -------------------------------
+PUL+                 GPIO 25 (via 5V shifter)    Step pulse signal
+PUL-                 ESP32 GND                   Common logic ground
+DIR+                 GPIO 26 (via 5V shifter)    Direction signal
+DIR-                 ESP32 GND                   Common logic ground
+ENA+ / ENA-          (Not Connected)             Driver enabled by default
+
+VDC                  48V DC PSU (+)              Pass through E-Stop Pole 2 (NC)
+GND                  48V DC PSU (-)              Keep separate from ESP32 GND
+
+A+ / A-              NEMA 23 Coil A              Verify pair w/ multimeter (~1-3 ohm)
+B+ / B-              NEMA 23 Coil B              Verify pair w/ multimeter (~1-3 ohm)
+
+DM556 DIP Switch Settings (4.0A Motor, 1600 pulses/rev):
+- Current (SW1-SW3): 4.3A Peak (3.07A RMS) — safe up to 4.8A Peak if needed
+- Idle (SW4):        OFF (Half-current standstill cooling)
+- Microstep (SW5-8): SW5=OFF, SW6=ON, SW7=ON, SW8=ON (1600 pulses/rev = 25600 steps/in)
+
+
+4. BARE EC11 ROTARY ENCODER -> 38-PIN ESP32
+--------------------------------------------------------------------------------
+* Uses internal ESP32 INPUT_PULLUP resistors + software quadrature state-table.
+* Optional noise filter: Add 0.1uF (104) ceramic caps from GPIO 32 & 33 to GND.
+
+EC11 Pin                       ESP32 Pin         Function
+--------                       ---------         -------------------------------
+3-Pin Side: Left (Pin A)       GPIO 32 (D32)     Encoder CLK (Swap w/ DT if reversed)
+3-Pin Side: Center (Pin C)     GND               Common ground
+3-Pin Side: Right (Pin B)      GPIO 33 (D33)     Encoder DT
+2-Pin Side: Switch Pin 1       GPIO 27 (D27)     Toggles 0.005" / 0.001" jog step
+2-Pin Side: Switch Pin 2       GND               Common ground
+
+
+5. END STOPS (LIMIT SWITCHES) -> 38-PIN ESP32 (NORMALLY CLOSED / FAIL-SAFE)
+--------------------------------------------------------------------------------
+* Uses internal ESP32 INPUT_PULLUP resistors (no external resistors needed).
+* Firmware toggle: Set `const bool ENABLE_LIMIT_SWITCHES = true;` once wired.
+* Fail-safe NC logic: Switch closed = GND (LOW = OK); Switch tripped/broken = HIGH.
+
+Limit Switch                   ESP32 Pin         Switch Terminals
+------------                   ---------         -------------------------------
+Lower Limit (Bed Safety)       GPIO 13 (D13)     COM ---> GPIO 13  |  NC ---> GND
+Upper Limit (Top Travel)       GPIO 16 (D16)     COM ---> GPIO 16  |  NC ---> GND
+(Leave NO terminal disconnected on both switches)
+
+
+6. MULTI-POLE LATCHING E-STOP WIRING (3x NC CONTACT BLOCKS)
+--------------------------------------------------------------------------------
+* WARNING: Unplug 120V mains and discharge 48V PSU before wiring.
+* GPIO 36 is input-only and HAS NO INTERNAL PULL-UP — external 10k resistor required!
+
+E-Stop Block         Circuit                     Wiring Path
+------------         -------                     -------------------------------
+Block 1 (NC 1-2)     120V AC Mains Input         120V Hot ---> [1] E-Stop [2] ---> PSU Line (L)
+Block 2 (NC 3-4)     48V DC Motor Power          48V PSU (+) -> [3] E-Stop [4] ---> DM556 VDC
+Block 3 (NC 5-6)     ESP32 Sense (GPIO 36)       ESP32 3V3 ---> [10k Ohm Resistor] ---+
+                                                                                      |
+                                                 GPIO 36 (VP) ------------------------+
+                                                      |
+                                                      +---> [5] E-Stop [6] ---> ESP32 GND
+
+E-Stop Operation Check:
+- Normal (Button Released): NC 5-6 is closed -> GPIO 36 pulled to GND (LOW) -> Ready.
+- Tripped (Button Pressed): NC 5-6 opens -> 10k resistor pulls GPIO 36 to 3.3V (HIGH) ->
+                            48V & 120V cut + Screen flashes "E-STOP ACTIVE!".
+================================================================================
+
+
+How the 3 Connections Meet at GPIO 36 (No Short Circuit)
+
+The 10 kΩ resistor sits between 3V3 and GPIO 36, so when the switch closes to GND, the resistor limits the current to a tiny, safe 0.33 mA rather than shorting 3V3 directly to GND:
+1. 10 kΩ Resistor: Connect one leg to ESP32 3V3 and the other leg to GPIO 36 (VP).
+2. E-Stop Terminal [5] (NC): Connect a wire from GPIO 36 (VP) (the same junction as the resistor leg) to Terminal [5] on the E-Stop switch.
+3. E-Stop Terminal [6] (NC): Connect a wire from Terminal [6] on the E-Stop switch to ESP32 GND.
+
+What Happens electrically
+
+• E-Stop Released (Switch Closed): GPIO 36 connects straight through terminals 5–6 to GND (0V / LOW), telling the ESP32 everything is safe to run.
+• E-Stop Pressed (Switch Open): The path to GND breaks, and the 10 kΩ resistor pulls GPIO 36 up to 3.3V (HIGH), immediately triggering E-STOP ACTIVE!.

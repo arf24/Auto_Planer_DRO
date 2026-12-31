@@ -8,4 +8,5 @@ DM556 driver, generic - $15-$20
 8x10x6 steel enclosure - $35
 custom PCB from JLCPCB - $5 shipped
 
-If you shop around you can find cheaper prices on everything through Ebay, AliExpress or used. I had everything already except the steel enclosure, buck converter, and the custom PCB. 
+If you shop around you can find cheaper prices on everything through Ebay, AliExpress or used. 
+I had everything already except the steel enclosure, buck converter, and the custom PCB. 
